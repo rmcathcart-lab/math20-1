@@ -1613,8 +1613,13 @@
     close.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     // drag by the head
     var drag = null;
-    head.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; var r = box.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; try { head.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-    head.addEventListener('pointermove', function (e) { if (!drag) return; var x = Math.max(0, Math.min(innerWidth - box.offsetWidth, e.clientX - drag.dx)), y = Math.max(0, Math.min(innerHeight - 40, e.clientY - drag.dy)); box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto'; });
+    /* A page can put the calculator in a layer of its own (the lesson pages keep it in the toolbar's layer, which stays
+       the same size while the page is pinch-zoomed): box.hwLocal(clientX, clientY) turns a pointer position into that
+       layer's coordinates and box.hwBounds() gives its size. Without them it is the screen, as before. (2026-12-09) */
+    function pt(e) { return box.hwLocal ? box.hwLocal(e.clientX, e.clientY) : { x: e.clientX, y: e.clientY }; }
+    function area() { return box.hwBounds ? box.hwBounds() : { w: innerWidth, h: innerHeight }; }
+    head.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; var p = pt(e); drag = { dx: p.x - box.offsetLeft, dy: p.y - box.offsetTop }; try { head.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+    head.addEventListener('pointermove', function (e) { if (!drag) return; var p = pt(e), a = area(), x = Math.max(0, Math.min(a.w - box.offsetWidth, p.x - drag.dx)), y = Math.max(0, Math.min(a.h - 40, p.y - drag.dy)); box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto'; });
     head.addEventListener('pointerup', function () { drag = null; });
     // the physical keyboard while the calculator has focus (each skin maps the keys)
     box.addEventListener('keydown', function (e) {
@@ -1628,17 +1633,17 @@
     function measure() { inner.style.transform = 'none'; return { w: inner.offsetWidth, h: inner.offsetHeight }; }
     function fit() {
       if (box.classList.contains('hidden')) return;
-      var z = api.zoom || 1, top = api.top || 8, vw = Math.max(200, innerWidth - 12), vh = Math.max(200, innerHeight - top - 8);
+      var a = area(), z = api.zoom || 1, top = api.top || 8, vw = Math.max(200, a.w - 12), vh = Math.max(200, a.h - top - 8);
       box.classList.remove('wide');
       var m = measure(), s = Math.min(z, vw / m.w, vh / m.h);
-      if (s < z * 0.85 && innerWidth > 700) {
+      if (s < z * 0.85 && a.w > 700) {
         box.classList.add('wide'); var m2 = measure(), s2 = Math.min(z, vw / m2.w, vh / m2.h);
         if (s2 > s * 1.05) { m = m2; s = s2; } else { box.classList.remove('wide'); m = measure(); }
       }
       inner.style.transform = 'scale(' + s + ')';
       box.style.width = Math.round(m.w * s) + 'px'; box.style.height = Math.round(m.h * s) + 'px';
       api.scale = s;
-      if (box.style.left) { var x = Math.max(4, Math.min(innerWidth - m.w * s - 4, parseFloat(box.style.left) || 0)), y = Math.max(top, Math.min(innerHeight - m.h * s - 4, parseFloat(box.style.top) || 0)); box.style.left = x + 'px'; box.style.top = y + 'px'; }
+      if (box.style.left) { var x = Math.max(4, Math.min(a.w - m.w * s - 4, parseFloat(box.style.left) || 0)), y = Math.max(top, Math.min(a.h - m.h * s - 4, parseFloat(box.style.top) || 0)); box.style.left = x + 'px'; box.style.top = y + 'px'; }
     }
     addEventListener('resize', function () { if (api.isOpen()) fit(); });
 
